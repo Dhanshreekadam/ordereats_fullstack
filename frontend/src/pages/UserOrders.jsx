@@ -18,12 +18,32 @@ const UserOrders = () => {
     const loadOrders = async () => {
         try {
             const user = authService.getCurrentUser();
-            if (!user) return; // Should likely redirect to login if not found
+            if (!user) return;
 
-            const response = await api.get(`/orders/user/${user.id}`);
-            // Sort orders by ID desc (newest first)
-            const sortedOrders = response.data.sort((a, b) => b.id - a.id);
-            setOrders(sortedOrders);
+            let backendOrders = [];
+            try {
+                const response = await api.get(`/orders/user/${user.id}`);
+                backendOrders = response.data.sort((a, b) => b.id - a.id);
+            } catch (err) {
+                console.log("Backend orders not available");
+            }
+
+            const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+
+            // ✅ FIXED MAPPING
+            const cartOrders = cart.map((item, index) => ({
+                id: `cart-${index}`,
+                itemName: item.itemName,        // ✅ FIX
+                itemImageUrl: item.imageUrl,    // ✅ FIX
+                quantity: item.quantity,
+                totalPrice: item.totalPrice,    // ✅ FIX
+                status: 'CART',
+                createdAt: new Date()
+            }));
+
+            const allOrders = [...cartOrders, ...backendOrders];
+            setOrders(allOrders);
+
         } catch (error) {
             console.error('Failed to load user orders', error);
         } finally {
@@ -37,19 +57,30 @@ const UserOrders = () => {
         loadOrders();
     };
 
+    // ✅ DELETE FUNCTION
+    const handleDelete = (orderId) => {
+        const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+
+        const updatedCart = cart.filter((item, index) => `cart-${index}` !== orderId);
+
+        localStorage.setItem('cart', JSON.stringify(updatedCart));
+
+        loadOrders();
+    };
+
     const getStatusColor = (status) => {
         switch (status) {
             case 'COMPLETED': return 'bg-green-100 text-green-700 border-green-200';
             case 'ACCEPTED': return 'bg-blue-100 text-blue-700 border-blue-200';
             case 'PENDING': return 'bg-amber-100 text-amber-700 border-amber-200';
+            case 'CART': return 'bg-purple-100 text-purple-700 border-purple-200';
             default: return 'bg-slate-100 text-slate-700 border-slate-200';
         }
     };
 
     if (loading && !refreshing) {
         return (
-                  <div className="pt-24 flex justify-center items-center min-h-[60vh]">
-
+            <div className="pt-24 flex justify-center items-center min-h-[60vh]">
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
             </div>
         );
@@ -57,25 +88,22 @@ const UserOrders = () => {
 
     if (!loading && orders.length === 0) {
         return (
-            
-  <div className="pt-24 min-h-[calc(100vh-96px)] flex flex-col items-center justify-center p-6 animate-enter">
-
+            <div className="pt-24 min-h-[calc(100vh-96px)] flex flex-col items-center justify-center p-6">
                 <div className="text-center max-w-md">
                     <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
                         <Package className="w-10 h-10 text-text-muted" />
                     </div>
                     <h2 className="text-2xl font-bold text-text-main mb-2">No Orders Yet</h2>
                     <p className="text-text-muted mb-8">You haven't placed any orders. Start exploring our menu!</p>
-                    {/* Add a button to navigate to menu here if you want? */}
                 </div>
             </div>
         );
     }
 
     return (
-<div className="container mx-auto px-4 pt-24">
+        <div className="container mx-auto px-4 pt-24">
             <div className="flex justify-between items-center mb-8">
-                <h1 className="text-3xl font-bold font-sans text-text-main">
+                <h1 className="text-3xl font-bold text-text-main">
                     Your Orders
                     <span className="text-base font-normal text-text-muted ml-3">({orders.length})</span>
                 </h1>
@@ -101,55 +129,61 @@ const UserOrders = () => {
                         >
                             <Card className="p-6 flex flex-col md:flex-row justify-between gap-4">
                                 <div className="flex gap-4">
-                                    <div className="w-16 h-16 bg-slate-100 rounded-lg overflow-hidden flex-shrink-0 border border-slate-200">
+                                    <div className="w-16 h-16 bg-slate-100 rounded-lg overflow-hidden flex-shrink-0 border">
                                         {order.itemImageUrl ? (
-                                            <img src={order.itemImageUrl} alt={order.itemName} className="w-full h-full object-cover" />
+                                            <img
+                                                src={order.itemImageUrl}
+                                                alt={order.itemName}
+                                                className="w-full h-full object-cover"
+                                            />
                                         ) : (
                                             <div className="w-full h-full flex items-center justify-center text-slate-300">
                                                 <ShoppingBag className="w-8 h-8" />
                                             </div>
                                         )}
                                     </div>
+
                                     <div>
-                                        <div className="flex flex-col md:flex-row md:items-center gap-2 mb-1">
-                                            <h3 className="font-bold text-lg text-text-main">
-                                                {order.itemName || `Order #${order.id}`}
+                                        <div className="flex gap-2 mb-1">
+                                            <h3 className="text-lg font-bold text-black">
+                                                {order.itemName || "Food Item"}
                                             </h3>
-                                            <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold w-fit border ${getStatusColor(order.status)}`}>
+
+                                            <span className={`px-2 py-1 rounded-full text-xs font-bold border ${getStatusColor(order.status)}`}>
                                                 {order.status}
                                             </span>
                                         </div>
-                                        <div className="flex items-center gap-4 text-text-muted text-sm">
-                                            <span>Qty: {order.quantity} &bull; Ordered on {new Date(order.createdAt || Date.now()).toLocaleDateString()}</span>
-                                            <button
-                                                onClick={() => {
-                                                    const contactInfo = `Vendor: ${order.vendorName}\nEmail: ${order.vendorEmail || 'Not available'}\nPhone: ${order.vendorPhone || 'Not available'}`;
-                                                    alert(contactInfo);
-                                                    if (order.vendorPhone) window.location.href = `tel:${order.vendorPhone}`;
-                                                    else if (order.vendorEmail) window.location.href = `mailto:${order.vendorEmail}`;
-                                                }}
-                                                className="flex items-center gap-1 text-primary hover:underline text-xs font-semibold"
-                                            >
-                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                                                </svg>
-                                                Contact Vendor
-                                            </button>
-                                        </div>
-                                        <p className="text-xs text-gray-400 mt-1">Order ID: #{order.id}</p>
+
+                                        <p className="text-sm text-gray-500">
+                                            Qty: {order.quantity}
+                                        </p>
+
+                                        <p className="text-xs text-gray-400">
+                                            {new Date(order.createdAt).toLocaleDateString()}
+                                        </p>
                                     </div>
                                 </div>
-                                <div className="flex items-center justify-end">
-                                    <span className="text-xl font-bold text-text-main">
+
+                                <div className="flex items-center gap-4">
+                                    <span className="text-xl font-bold text-black">
                                         ₹{order.totalPrice?.toFixed(2)}
                                     </span>
+
+                                    {order.status === 'CART' && (
+                                        <button
+                                            onClick={() => handleDelete(order.id)}
+                                            className="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded-md text-sm"
+                                        >
+                                            Delete
+                                        </button>
+                                    )}
                                 </div>
                             </Card>
                         </motion.div>
                     ))}
                 </AnimatePresence>
             </div>
-        </div >
+        </div>
     );
 };
 

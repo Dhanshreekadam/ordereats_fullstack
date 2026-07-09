@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import itemService from '../services/itemService';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Filter, ShoppingCart, Plus } from 'lucide-react';
+import { Search, Filter, Plus } from 'lucide-react';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
@@ -27,21 +27,27 @@ const Menu = () => {
         }
     };
 
+    // ✅ FIXED FUNCTION (only change here)
     const handleAddToCart = (item) => {
         const cart = JSON.parse(localStorage.getItem('cart') || '[]');
-        // Check if item already exists
+
         const existingItemIndex = cart.findIndex(cartItem => cartItem.id === item.id);
 
         if (existingItemIndex > -1) {
             cart[existingItemIndex].quantity += 1;
         } else {
-            cart.push({ ...item, quantity: 1 });
+            cart.push({
+                id: item.id,
+                itemName: item.name,
+                totalPrice: item.price,
+                quantity: 1,
+                imageUrl: item.imageUrl // 🔥 IMPORTANT FIX
+            });
         }
 
         localStorage.setItem('cart', JSON.stringify(cart));
-        window.dispatchEvent(new Event('storage')); // Notify Navbar
+        window.dispatchEvent(new Event('storage'));
 
-        // Could show a toast notification here
         alert(`${item.name} added to cart!`);
     };
 
@@ -66,12 +72,13 @@ const Menu = () => {
     }
 
     return (
-<div className="container mx-auto px-4 pt-24">
+        <div className="container mx-auto px-4 pt-24">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
                 <div>
-                    
-<p className="text-white/70">Discover our delicious selection of premium dishes.</p>
-      </div>
+                    <p className="text-white/70">
+                        Discover our delicious selection of premium dishes.
+                    </p>
+                </div>
 
                 <div className="flex items-center gap-2 w-full md:w-auto">
                     <div className="relative w-full md:w-64">
@@ -90,7 +97,9 @@ const Menu = () => {
 
             {filteredItems.length === 0 ? (
                 <div className="text-center py-20 bg-slate-50 rounded-2xl">
-                    <p className="text-text-muted text-lg">No items match your search.</p>
+                    <p className="text-text-muted text-lg">
+                        No items match your search.
+                    </p>
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -106,12 +115,19 @@ const Menu = () => {
                                 <Card hover className="h-full flex flex-col">
                                     <div className="relative aspect-[4/3] bg-slate-100 overflow-hidden">
                                         {item.imageUrl ? (
-                                            <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110" />
+                                            <img
+                                                src={item.imageUrl}
+                                                alt={item.name}
+                                                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
+                                            />
                                         ) : (
                                             <div className="absolute inset-0 flex items-center justify-center text-slate-300 bg-slate-50">
-                                                <span className="text-4xl font-light opacity-20">Coming Soon</span>
+                                                <span className="text-4xl font-light opacity-20">
+                                                    Coming Soon
+                                                </span>
                                             </div>
                                         )}
+
                                         <div className="absolute top-3 right-3 bg-white/90 backdrop-blur px-3 py-1 rounded-full text-sm font-bold text-primary shadow-sm">
                                             ₹{item.price.toFixed(2)}
                                         </div>
@@ -119,13 +135,11 @@ const Menu = () => {
 
                                     <div className="p-5 flex flex-col flex-1">
                                         <div className="flex-1">
-                                            <h3 className="font-bold text-lg text-text-main mb-1">{item.name}</h3>
-                                            <p className="text-text-muted text-sm line-clamp-2 mb-4">
-                                               
-                                            </p>
+                                            <h3 className="font-bold text-lg text-text-main mb-1">
+                                                {item.name}
+                                            </h3>
                                         </div>
 
-                                        {/* Hide Add to Cart for Vendors */}
                                         {JSON.parse(localStorage.getItem('user'))?.role !== 'VENDOR' && (
                                             <Button
                                                 onClick={() => handleAddToCart(item)}

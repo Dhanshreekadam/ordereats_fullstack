@@ -59,9 +59,9 @@ const Home = () => {
 
                         <div className="flex flex-wrap gap-4 items-center mt-6">
                             {getHeroButton()}
-                            <button className="btn-outline-white">
+                            {/* <button className="btn-outline-white">
                                 Book A Table
-                            </button>
+                            </button> */}
                         </div>
 
                         <div className="mt-8 flex items-center gap-4">
@@ -74,7 +74,7 @@ const Home = () => {
                                 ))}
                             </div>
                             <div className="text-sm text-gray-400">
-                                <span className="text-white font-bold block flex items-center gap-1">
+                                <span className="text-white font-bold flex items-center gap-1">
                                     <Star className="w-3.5 h-3.5 fill-yellow-500 text-yellow-500" />
                                     4.9
                                 </span>
